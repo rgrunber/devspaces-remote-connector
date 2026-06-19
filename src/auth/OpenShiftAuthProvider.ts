@@ -3,7 +3,7 @@ import { Logger } from '../util/Logger';
 import { TokenManager, StoredToken } from './TokenManager';
 import { OAuthFlow } from './OAuthFlow';
 import { ClusterDiscovery, ClusterEndpoints } from './ClusterDiscovery';
-import { getJson } from '../util/httpClient';
+import { getJson, request } from '../util/httpClient';
 import {
   CTX_AUTHENTICATED,
   STATE_CLUSTER_URL,
@@ -274,7 +274,13 @@ export class OpenShiftAuthProvider implements vscode.AuthenticationProvider, vsc
     // Read from globalState (set by ClusterManager)
     const storedUrl = this.context.globalState.get<string>(STATE_CLUSTER_URL);
     if (storedUrl) {
-      return storedUrl;
+      // If cluster URL unreachable, bypass (prompt user) but keep in storage
+      try {
+        await request({ url: storedUrl, method: 'GET' });
+        return storedUrl;
+      } catch {
+        // continue
+      }
     }
 
     // No cluster configured — ask the user
